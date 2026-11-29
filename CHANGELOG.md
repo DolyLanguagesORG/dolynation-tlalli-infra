@@ -11,6 +11,13 @@ un PR de release contra `develop` que sube la versión y escribe esta sección; 
 mergearlo se crean el tag anotado y la GitHub Release. Ver
 [`conventions/versioning.md`](https://github.com/DolyLanguagesORG/dolynation-ehecatl-docs/blob/develop/conventions/versioning.md).
 
+## [0.22.3](https://github.com/DolyLanguagesORG/dolynation-tlalli-infra/compare/v0.22.2...v0.22.3) (2026-11-29)
+
+
+### Bug Fixes
+
+* **infra:** servir doly-dev-frontend en modo standalone para PWA offline ([#338](https://github.com/DolyLanguagesORG/dolynation-tlalli-infra/issues/338)) ([9d98311](https://github.com/DolyLanguagesORG/dolynation-tlalli-infra/commit/9d98311e70dbd374bf260dcf2bf8078f8936de96))
+
 ## [0.22.2](https://github.com/DolyLanguagesORG/dolynation-tlalli-infra/compare/v0.22.1...v0.22.2) (2026-11-29)
 
 
