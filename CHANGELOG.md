@@ -11,6 +11,13 @@ un PR de release contra `develop` que sube la versión y escribe esta sección; 
 mergearlo se crean el tag anotado y la GitHub Release. Ver
 [`conventions/versioning.md`](https://github.com/DolyLanguagesORG/dolynation-ehecatl-docs/blob/develop/conventions/versioning.md).
 
+## [0.22.2](https://github.com/DolyLanguagesORG/dolynation-tlalli-infra/compare/v0.22.1...v0.22.2) (2026-11-29)
+
+
+### Bug Fixes
+
+* **infra:** aislar npm ci en deploy-dev-front.sh para evitar crash de next dev ([#334](https://github.com/DolyLanguagesORG/dolynation-tlalli-infra/issues/334)) ([aec5890](https://github.com/DolyLanguagesORG/dolynation-tlalli-infra/commit/aec5890ffb809d4e29874bd8d3e28145807ca2b8))
+
 ## [0.22.1](https://github.com/DolyLanguagesORG/dolynation-tlalli-infra/compare/v0.22.0...v0.22.1) (2026-11-28)
 
 
