@@ -5,7 +5,7 @@
 #
 #   db       (Postgres)  → 127.0.0.1:57010  (solo local)
 #   backend  (NestJS)    → 127.0.0.1:57011  (modo watch, solo local)
-#   frontend (Next.js)   → 127.0.0.1:57012  (modo watch, solo local)
+#   frontend (Next.js)   → 127.0.0.1:57012  (build standalone para PWA/offline, solo local)
 #
 # Los puertos se publican solo en la interfaz loopback: el proxy del
 # servidor es el unico que llega a ellos. Publicarlos en 0.0.0.0 dejaria
@@ -68,7 +68,20 @@ services:
     image: node:22-bookworm
     container_name: doly-dev-frontend
     working_dir: /app
-    command: sh -lc '[ -d node_modules ] || npm ci --no-audit --no-fund; exec npm run dev -- -H 0.0.0.0'
+    command: >-
+      sh -lc '
+        [ -d node_modules ] || npm ci --include=dev --no-audit --no-fund;
+        set -a; [ -f /app/.env ] && . /app/.env; set +a;
+        if [ ! -f /app/.next/standalone/server.js ]; then
+          rm -rf /app/.next &&
+          NEXT_TELEMETRY_DISABLED=1 npm run build &&
+          rm -rf /app/.next/standalone/.next/static /app/.next/standalone/public &&
+          mkdir -p /app/.next/standalone/public &&
+          cp -r /app/public/. /app/.next/standalone/public/ &&
+          cp -r /app/.next/static /app/.next/standalone/.next/static;
+        fi;
+        exec env NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 node /app/.next/standalone/server.js
+      '
     volumes:
       - ../dolynation-tonatiuh-front:/app
     ports:
