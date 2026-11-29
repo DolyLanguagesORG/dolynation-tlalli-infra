@@ -16,6 +16,7 @@ set -euo pipefail
 ORG_DIR="${ORG_DIR:-/srv/doly/dev}"
 REPO="${REPO:-$ORG_DIR/dolynation-tonatiuh-front}"
 CONTAINER="${CONTAINER:-doly-dev-frontend}"
+NODE_IMAGE="${NODE_IMAGE:-node:22-bookworm}"
 HEALTH_URL="${HEALTH_URL:-http://localhost:57012/}"
 LOCK_STAMP="${LOCK_STAMP:-/tmp/doly-dev-frontend-lock}"
 BRANCH="${BRANCH:-develop}"
@@ -26,7 +27,7 @@ log "Pull de '$BRANCH' en $REPO"
 cd "$REPO"
 git fetch --prune origin
 
-LOCAL="$(git rev-parse "$BRANCH")"
+LOCAL="$(git rev-parse HEAD)"
 REMOTE="$(git rev-parse "origin/$BRANCH")"
 if [ "$LOCAL" != "$REMOTE" ]; then
   git reset --hard "origin/$BRANCH"
@@ -36,25 +37,25 @@ else
   log "Sin cambios nuevos ($LOCAL)"
 fi
 
-if ! docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null | grep -q true; then
-  log "El contenedor no está corriendo: docker start"
-  docker start "$CONTAINER" >/dev/null
-fi
-
 LOCK_HASH="$(git log -1 --format=%H -- package-lock.json)"
 PREV_HASH="$(cat "$LOCK_STAMP" 2>/dev/null || true)"
-if [ -z "$PREV_HASH" ]; then
-  log "Primer deploy: el contenedor instala dependencias al arrancar"
-elif [ "$LOCK_HASH" != "$PREV_HASH" ]; then
-  log "package-lock cambió: npm ci dentro del contenedor"
-  docker exec "$CONTAINER" npm ci --no-audit --no-fund
+if [ -z "$PREV_HASH" ] || [ "$LOCK_HASH" != "$PREV_HASH" ] || [ ! -d "$REPO/node_modules" ]; then
+  log "package-lock cambió o falta node_modules: npm ci en contenedor temporal"
+  docker stop "$CONTAINER" >/dev/null 2>&1 || true
+  docker run --rm -v "$REPO:/app" -w /app "$NODE_IMAGE" \
+    sh -lc 'rm -rf .next && npm ci --no-audit --no-fund'
+  echo "$LOCK_HASH" > "$LOCK_STAMP"
 else
   log "package-lock sin cambios: no se reinstala"
 fi
-echo "$LOCK_HASH" > "$LOCK_STAMP"
 
-log "Reiniciando $CONTAINER"
-docker restart "$CONTAINER"
+if docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null | grep -q true; then
+  log "Reiniciando $CONTAINER"
+  docker restart "$CONTAINER"
+else
+  log "Iniciando $CONTAINER"
+  docker start "$CONTAINER"
+fi
 
 log "Healthcheck $HEALTH_URL"
 for i in $(seq 1 20); do
