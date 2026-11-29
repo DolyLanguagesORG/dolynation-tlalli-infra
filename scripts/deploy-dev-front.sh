@@ -8,9 +8,10 @@
 #
 # El directorio por defecto es /srv/doly/dev/ en el servidor de despliegue.
 #
-# Flujo: pull de `develop` → `npm ci` si cambió el lock → `docker restart`
-# → healthcheck. El contenedor corre `next dev` en watch y lee su `.env`
-# montado, por eso basta el restart.
+# Flujo: pull de `develop` → detener contenedor → `npm ci` si cambió el lock →
+# compilar build `standalone` con `.env` (precache real de Serwist y sin HMR
+# WebSocket/reactDebugChannel que bloquea hidratación offline en `next dev`) →
+# iniciar contenedor → healthcheck + verificación de `/version` y `/serwist/sw.js`.
 set -euo pipefail
 
 ORG_DIR="${ORG_DIR:-/srv/doly/dev}"
@@ -39,14 +40,33 @@ fi
 
 LOCK_HASH="$(git log -1 --format=%H -- package-lock.json)"
 PREV_HASH="$(cat "$LOCK_STAMP" 2>/dev/null || true)"
+NEED_INSTALL=0
 if [ -z "$PREV_HASH" ] || [ "$LOCK_HASH" != "$PREV_HASH" ] || [ ! -d "$REPO/node_modules" ]; then
-  log "package-lock cambió o falta node_modules: npm ci en contenedor temporal"
-  docker stop "$CONTAINER" >/dev/null 2>&1 || true
-  docker run --rm -v "$REPO:/app" -w /app "$NODE_IMAGE" \
-    sh -lc 'rm -rf .next && npm ci --no-audit --no-fund'
+  NEED_INSTALL=1
+fi
+
+log "Deteniendo $CONTAINER antes de compilar standalone"
+docker stop "$CONTAINER" >/dev/null 2>&1 || true
+
+log "Compilando frontend standalone en contenedor temporal (npm ci=$NEED_INSTALL)"
+docker run --rm -v "$REPO:/app" -w /app -e NEED_INSTALL="$NEED_INSTALL" "$NODE_IMAGE" \
+  sh -lc '
+    set -eu
+    if [ "$NEED_INSTALL" = "1" ]; then
+      npm ci --include=dev --no-audit --no-fund
+    fi
+    set -a
+    [ -f /app/.env ] && . /app/.env
+    set +a
+    rm -rf .next
+    NEXT_TELEMETRY_DISABLED=1 npm run build
+    rm -rf .next/standalone/.next/static .next/standalone/public
+    mkdir -p .next/standalone/public
+    cp -r public/. .next/standalone/public/
+    cp -r .next/static .next/standalone/.next/static
+  '
+if [ "$NEED_INSTALL" = "1" ]; then
   echo "$LOCK_HASH" > "$LOCK_STAMP"
-else
-  log "package-lock sin cambios: no se reinstala"
 fi
 
 if docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null | grep -q true; then
@@ -62,6 +82,13 @@ for i in $(seq 1 20); do
   sleep 3
   if curl -fsS "$HEALTH_URL" >/dev/null 2>&1; then
     log "OK tras $((i * 3))s"
+    VERSION_INFO="$(curl -fsS http://localhost:57012/version 2>/dev/null || true)"
+    log "Version activa: ${VERSION_INFO:-desconocida}"
+    SW_BYTES="$(curl -fsS http://localhost:57012/serwist/sw.js 2>/dev/null | wc -c || echo 0)"
+    log "Service Worker /serwist/sw.js: ${SW_BYTES} bytes"
+    if [ "$SW_BYTES" -le 0 ]; then
+      log "ADVERTENCIA: /serwist/sw.js devolvio 0 bytes"
+    fi
     exit 0
   fi
 done
