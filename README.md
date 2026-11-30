@@ -1,51 +1,60 @@
-# Infrastructure — `dolynation-tlalli-infra`
+# Infrastructure — `dolynation-tlalli-infra` (`v0.23.0`)
 
-Servicios dockerizados para DolyNation: PostgreSQL en dev/test/prod, el
-backend en producción y el **schema SQL** (fuente de verdad de la base de
-datos).
+Servicios dockerizados para DolyNation: PostgreSQL 15 en local/test/ambientes,
+despliegue por imagen inmutable (GHCR) de app y landing estática, scripts de
+smoke y respaldo, y el **schema SQL completo (23 tablas)** como fuente de
+verdad de la base de datos.
 
-> El backend vive en
-> [`dolynation-atl-back`](https://github.com/DolyLanguagesORG/dolynation-atl-back).
-> Este repo lo **clona y builda**; no contiene su código.
+> Este repositorio no contiene el código fuente del backend, frontend ni
+> landing: orquesta sus contenedores, manifiestos (`versions.yml`,
+> `versions-site.yml`), paridad Drizzle/SQL y despliegues.
 
-## Archivos
+## Archivos principales
 
 ```
 .
 ├── docker-compose.test.yml    # Postgres standalone (tests + dev local)
-├── docker-compose.dev.yml     # Stack de DESARROLLO (codigo montado, modo watch)
-├── docker-compose.env.yml     # Stack de STAGING / PRODUCCION / REHEARSAL (por imagen)
-├── docker-compose.prod.yml    # (obsoleto) Postgres + backend compilado en el host
-├── versions.yml               # Manifiesto: que version de cada repo compone la app
+├── docker-compose.dev.yml     # Stack de DESARROLLO (código montado, modo watch)
+├── docker-compose.env.yml     # Stack de REHEARSAL / STAGING / PRODUCCION (por imagen)
+├── docker-compose.site.yml    # Stack independiente para landing Astro (dolynation-tetl-landing)
+├── docker-compose.prod.yml    # Histórico / legado
+├── versions.yml               # Manifiesto de versiones de la app (back, front, infra, docs)
+├── versions-site.yml          # Manifiesto de versiones de la landing pública
 ├── scripts/
-│   ├── apply-schema.sh          # Deja la base con el schema actual (hash + recreacion)
-│   ├── deploy-dev-back.sh     # Autodespliegue del backend a desarrollo
-│   ├── deploy-dev-front.sh    # Autodespliegue del frontend a desarrollo
-│   ├── deploy-env.sh          # Despliegue por imagen de staging / produccion
-│   └── smoke-test.sh          # Verifica que el ambiente cumple el contrato
+│   ├── apply-schema.sh          # Verifica hash SHA-256 de 01-init.sql y protege datos existentes
+│   ├── backup-db.sh             # Respaldo pg_dump -Fc con umask 077 (0600) y rotación
+│   ├── check-schema-parity.mjs  # Verifica paridad exacta entre Drizzle (schema.ts) y PostgreSQL
+│   ├── deploy-dev-back.sh       # Autodespliegue backend en desarrollo
+│   ├── deploy-dev-front.sh      # Autodespliegue frontend en desarrollo
+│   ├── deploy-dev-landing.sh    # Autodespliegue landing en desarrollo
+│   ├── deploy-env.sh            # Despliegue por imagen de rehearsal / staging / producción
+│   ├── deploy-site.sh           # Despliegue independiente de la landing pública
+│   ├── release-guard.sh         # Guardas de promoción de releases y rc-*
+│   ├── smoke-test.sh            # Verifica contrato de la app (/health, /version, proxy BFF, login)
+│   ├── smoke-site.sh            # Verifica contrato HTTP de la landing pública
+│   ├── smoke-live.sh            # Smoke end-to-end contra ambiente desplegado
+│   └── status-summary.sh        # Resumen operativo de estado
 ├── .env.example
 └── database/
     └── postgres/
-        └── 01-init.sql                 # El schema completo (un solo archivo)
+        ├── 01-init.sql                    # Schema completo (23 tablas activas)
+        └── updates/
+            └── 01-mfa-and-sessions.sql    # Migración incremental idempotente (MFA + sesiones)
 ```
 
-## Los tres ambientes
+## Los ambientes
 
-| Ambiente | Directorio | Puertos | Como se despliega |
+| Ambiente | Directorio | Puertos app | Cómo se despliega |
 | --- | --- | --- | --- |
-| Desarrollo | `/srv/doly/dev` | 57010-57012 | codigo montado, modo watch |
-| Rehearsal | `/srv/doly/rehearsal` | 57040-57042 | **por imagen** |
-| Staging | `/srv/doly/staging` | 57020-57022 | **por imagen** |
-| Produccion | `/srv/doly/prod` | 57030-57032 | **por imagen** |
+| Desarrollo | `/srv/doly/dev` | 57010-57012 | Código montado, modo watch |
+| Rehearsal | `/srv/doly/rehearsal` | 57040-57042 | **Por imagen** (`versions.yml`) |
+| Staging | `/srv/doly/staging` | 57020-57022 | **Por imagen** (`versions.yml`) |
+| Producción | `/srv/doly/prod` | 57030-57032 | **Por imagen** (`versions.yml`) |
 
-Staging, produccion y rehearsal usan el **mismo** `docker-compose.env.yml`,
-parametrizado por puertos. Los tres se despliegan **por imagen**: el servidor
-nunca compila. Si dos maquinas compilaran el mismo commit, no serian el mismo
-binario; una imagen es inmutable y se puede volver atras.
-
-`rehearsal` existe para probar el tren completo (develop → rc → despliegue →
-healthcheck → smoke test) sin tocar staging ni produccion.
-
+Rehearsal, staging y producción comparten el **mismo** `docker-compose.env.yml`,
+parametrizado por puertos e imágenes inmutables en GHCR (el servidor nunca
+compila). La landing estática (`dolynation-tetl-landing`) utiliza su propio
+manifiesto `versions-site.yml` y `docker-compose.site.yml`.
 
 ## Levantar Postgres para desarrollo / tests
 
@@ -66,11 +75,10 @@ DB_DATABASE=dolynglish_test
 DB_PORT=57000
 ```
 
-## Desplegar staging / producción
+## Desplegar la app (`staging` / `rehearsal` / `producción`) y la landing
 
-El despliegue lo hace `scripts/deploy-env.sh`, que lee `versions.yml` y
-despliega **exactamente** las versiones declaradas: baja las imágenes ya
-construidas desde GHCR y levanta el stack. Nunca compila en el servidor.
+El despliegue de la app lo ejecuta `scripts/deploy-env.sh`, leyendo
+`versions.yml` y descargando por **SHA** las imágenes compiladas desde GHCR:
 
 ```bash
 # En el servidor, con el .env del ambiente ya escrito por el workflow:
@@ -79,112 +87,92 @@ DB_HOST_PORT=57020 BACKEND_HOST_PORT=57021 FRONTEND_HOST_PORT=57022 \
   bash scripts/deploy-env.sh
 ```
 
-El manifiesto dice qué versión de cada repositorio compone la app publicada:
+Ejemplo de formato de manifiesto (`versions.yml`):
 
 ```yaml
-app_version: 0.2.1
+project: dolynation
+app_version: 2.0.0
 repositories:
   dolynation-atl-back:
-    version: 0.2.1
-    tag: v0.2.1
-    commit: a8525a278b81eb37b19f9f289e5b87128f9079fc
+    version: 1.0.0
+    tag: v1.0.0
+    commit: <sha-del-commit>
+  dolynation-tonatiuh-front:
+    version: 2.0.0
+    tag: v2.0.0
+    commit: <sha-del-commit>
 ```
 
-El **backend** se despliega por SHA (inmutable: es lo que corre y lo que
-permite el rollback) y el **frontend** por versión.
+La landing pública se despliega aparte leyendo `versions-site.yml` con
+`scripts/deploy-site.sh` y se valida con `scripts/smoke-site.sh`.
 
 ### Rollback
 
-Cambiar la etiqueta de la imagen es el rollback:
+Cambiar la etiqueta SHA o promover la versión anterior en `deploy-env.sh`:
 
 ```bash
 COMPOSE_PROJECT_NAME=doly-staging IMAGE_TAG=<sha-anterior> \
   bash scripts/deploy-env.sh
 ```
 
-### Smoke test
+### Smoke tests y paridad
 
 ```bash
 bash scripts/smoke-test.sh <url-api> <url-frontend> <version-esperada>
+bash scripts/smoke-site.sh <url-landing> <version-sitio>
+bash scripts/smoke-live.sh <url-base-api>
+node scripts/check-schema-parity.mjs ../dolynation-atl-back/src/database/drizzle/schema.ts
 ```
 
-Verifica que el ambiente cumple el contrato y **falla** si algo no cuadra.
+Todos los scripts devuelven código distinto de cero si cualquier comprobación falla.
 
-## Verificar
+## Respaldos de base de datos
+
+`scripts/backup-db.sh` ejecuta `pg_dump -Fc` dentro del contenedor PostgreSQL con
+`umask 077` (permisos `0600`) y rotación por antigüedad (`RETENTION_DAYS`, por
+defecto `14` días):
 
 ```bash
-# Estado de los contenedores
+POSTGRES_CONTAINER=doly-prod-db BACKUP_DIR=/var/backups/dolynglish ./scripts/backup-db.sh
+```
+
+## Verificar en local
+
+```bash
 docker compose -f docker-compose.test.yml ps
-
-# Conectar a la BD
-docker exec -it dolynglish_postgres psql -U postgres -d dolynglish_test
-
-# Ver tablas
 docker exec -it dolynglish_postgres psql -U postgres -d dolynglish_test -c "\dt"
-
-# Logs
 docker compose -f docker-compose.test.yml logs -f postgres
 ```
 
-## Reset completo
+## Schema SQL (`23 tablas`, `283 columnas`)
 
-Para empezar de cero (incluyendo los datos):
-
-```bash
-docker compose -f docker-compose.test.yml down -v
-docker compose -f docker-compose.test.yml up -d
-```
-
-El `-v` borra los volúmenes (datos persistidos). El contenedor recreará
-el schema al arrancar.
-
-## Schema SQL
-
-El schema completo vive en
-[`database/postgres/01-init.sql`](./database/postgres/01-init.sql). Se
-aplica automáticamente al primer arranque del contenedor de Postgres
-(vía `/docker-entrypoint-initdb.d/`). En arranques posteriores no se
-vuelve a aplicar.
+La definición base completa vive en
+[`database/postgres/01-init.sql`](./database/postgres/01-init.sql) (23 tablas
+validadas automáticamente en `ci-infra.yml` junto a la paridad exacta con
+Drizzle ORM mediante `scripts/check-schema-parity.mjs`).
 
 > **Este repo es el dueño del schema.** El CI del backend
 > (`dolynation-atl-back`) hace checkout de este repositorio para aplicar
-> `01-init.sql` en sus tests e2e.
+> `01-init.sql` en sus tests E2E y en `openapi-guard`.
 
-### Cambios al schema: un solo archivo
+### Cómo opera `scripts/apply-schema.sh` y la carpeta `updates/`
 
-El schema completo vive en **un solo archivo**,
-[`database/postgres/01-init.sql`](./database/postgres/01-init.sql). **No hay
-carpeta `updates/`**: mientras producción no tenga datos, un cambio de schema
-se hace ahí y nada más.
+Postgres solo ejecuta `/docker-entrypoint-initdb.d/` cuando el volumen está
+vacío. Por ello `scripts/apply-schema.sh` calcula el hash SHA-256 de `01-init.sql`
+y lo compara con `schema_metadata`:
 
-El detalle que lo hace funcionar: Postgres solo ejecuta
-`/docker-entrypoint-initdb.d/` **cuando el volumen de datos está vacío**. En
-un ambiente que ya existe, cambiar el archivo **no** cambia la base, y el
-backend nuevo falla con HTTP 500 en cuanto toca una tabla nueva.
-
-Por eso `scripts/apply-schema.sh` (que ejecutan todos los deploys) compara
-el hash de `01-init.sql` con el hash guardado **dentro de la base**:
-
-| Situación | Qué hace |
+| Situación | Qué hace `apply-schema.sh` |
 | --- | --- |
-| El schema no cambió | No toca nada (el caso normal de cada deploy) |
-| El schema cambió y la base **no** tiene datos | Recrea la base: Postgres aplica el schema solo |
-| El schema cambió y la base **sí** tiene datos | **No borra nada** y el deploy se detiene: hay que migrar a mano |
+| El schema no cambió | No toca la base (caso normal en cada deploy) |
+| El schema cambió y la base **no** tiene datos (`FORCE=1` en pruebas) | Recrea el contenedor/volumen y aplica `01-init.sql` completo (verificando las 23 tablas) |
+| El schema cambió y la base **sí** tiene datos (`users > 0`, `FORCE != 1`) | **Se detiene sin borrar datos** para aplicar una migración incremental |
 
-Es decir: **un cambio de schema y un deploy son la misma operación**.
+Para actualizar ambientes existentes con datos sin perder información ni recrear
+el volumen, existe la carpeta incremental:
 
-### Fase 2: cuando producción tenga datos
+- [`database/postgres/updates/01-mfa-and-sessions.sql`](./database/postgres/updates/01-mfa-and-sessions.sql): migración incremental **idempotente** (`IF NOT EXISTS`) que añade `token_version` y campos MFA en `users`, metadatos de dispositivo en `auth_access_tokens` y la tabla `user_mfa_backup_codes`.
 
-En cuanto producción tenga datos reales, recrear la base deja de ser una
-opción. Ahi:
-
-- `01-init.sql` **se congela**: ya no se edita.
-- Los cambios van en `database/postgres/updates/NN-<nombre>.sql`, en orden
-  numérico, **idempotentes** (`IF NOT EXISTS`, `ON CONFLICT`, backfills con
-  `WHERE ... IS NULL`).
-- `apply-schema.sh` pasa a aplicar los updates sobre la base existente.
-
-El cambio de fase se hace **a mano y con un PR propio**.
-
-Detalles completos en la
-[convención de base de datos](https://github.com/DolyLanguagesORG/dolynation-ehecatl-docs/blob/develop/conventions/database.md).
+Convenciones completas en
+[`conventions/database.md`](https://github.com/DolyLanguagesORG/dolynation-ehecatl-docs/blob/develop/conventions/database.md)
+y el diccionario de 23 tablas en
+[`diccionario-de-datos.md`](https://github.com/DolyLanguagesORG/dolynation-ehecatl-docs/blob/develop/diagrams/diccionario-de-datos.md).
