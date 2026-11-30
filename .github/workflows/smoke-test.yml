@@ -1,12 +1,15 @@
 name: smoke-test
 
-# Smoke test del ambiente desplegado.
+# Smoke test manual del ambiente desplegado.
 #
-# Se dispara DESPUES de un despliegue y FALLA si el ambiente no cumple el
-# contrato: un smoke test que no puede fallar no sirve de nada.
+# Los despliegues (`deploy-rehearsal.yml` y `deploy-staging.yml`) ya ejecutan
+# `scripts/smoke-test.sh` inline sobre el servidor al terminar cada deploy.
+# Se eliminó el trigger `workflow_run` porque GitHub lo ejecuta siempre sobre
+# `develop`, donde el environment `smoke-test` bloquea despliegues por política
+# de ramas (`main` y `rc-*`), provocando runs fallidos innecesarios.
 #
 # El script vive en el repo de infra (`scripts/smoke-test.sh`) y se ejecuta en
-# el servidor, contra el ambiente recien desplegado.
+# el servidor, contra el ambiente desplegado.
 #
 # Lo que NO se puede automatizar (que la lectura generada tenga sentido, que
 # el diseno se vea bien) lo verifica una persona con el checklist de salida.
@@ -14,9 +17,6 @@ name: smoke-test
 # Ver operations/PLAN-DE-DESPLIEGUE.md.
 
 on:
-  workflow_run:
-    workflows: ['deploy-rehearsal', 'deploy-staging', 'deploy-prod']
-    types: [completed]
   workflow_dispatch:
     inputs:
       api:
@@ -48,12 +48,6 @@ jobs:
     # environment y el gate de `main` podria tomar un smoke test por un
     # despliegue real.
     environment: smoke-test
-    # Con `workflow_run` y `types: [completed]` este workflow tambien se
-    # dispara cuando el deploy anterior termino en `failure`: se verificaria
-    # un ambiente a medio desplegar. Solo se corre si el deploy fue exitoso.
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      github.event.workflow_run.conclusion == 'success'
     steps:
       - name: Instalar llave SSH
         env:
@@ -101,32 +95,12 @@ jobs:
           API_URL: ${{ inputs.api }}
           WEB_URL: ${{ inputs.web }}
           EXPECTED_VERSION: ${{ inputs.version }}
-          DEPLOY_WORKFLOW: ${{ github.event.workflow_run.name }}
         run: |
           set -euo pipefail
 
-          # En `workflow_dispatch` las URLs vienen de los inputs. En
-          # `workflow_run` no existen: se deducen del ambiente que se
-          # desplego (el nombre del workflow que disparo el evento).
           if [ -z "$API_URL" ] || [ -z "$WEB_URL" ]; then
-            case "$DEPLOY_WORKFLOW" in
-              deploy-rehearsal)
-                API_URL="http://127.0.0.1:57041"
-                WEB_URL="http://127.0.0.1:57042"
-                ;;
-              deploy-staging)
-                API_URL="http://127.0.0.1:57021"
-                WEB_URL="http://127.0.0.1:57022"
-                ;;
-              deploy-prod)
-                API_URL="http://127.0.0.1:57031"
-                WEB_URL="http://127.0.0.1:57032"
-                ;;
-              *)
-                echo "::error::No se sabe que ambiente se desplego ('$DEPLOY_WORKFLOW')."
-                exit 1
-                ;;
-            esac
+            echo "::error::Debes indicar las URLs de API y Web en workflow_dispatch."
+            exit 1
           fi
 
           if [ -z "$EXPECTED_VERSION" ]; then
@@ -135,7 +109,7 @@ jobs:
               | grep -E '^app_version:' | head -1 | cut -d: -f2 | tr -d ' \"')"
           fi
 
-          echo "Ambiente: $DEPLOY_WORKFLOW"
+          echo "Ambiente: workflow_dispatch"
           echo "API:  $API_URL"
           echo "Web:  $WEB_URL"
           echo "Version esperada: $EXPECTED_VERSION"
