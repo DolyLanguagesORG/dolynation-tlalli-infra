@@ -11,7 +11,7 @@ repositories:
     tag: v2.0.0
     commit: dad4bc381c44eb0a374258aec043bf9353bbbcbd
   dolynation-tlalli-infra:
-    version: 0.22.3
+    version: 0.23.0
     tag: v0.22.3
     commit: 5cd82dcaf2bb743f4b652c87ae8a6f47304bd087
   dolynation-ehecatl-docs:
