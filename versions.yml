@@ -1,5 +1,5 @@
 project: dolynation
-app_version: 1.6.0
+app_version: 1.7.0
 updated: '2026-11-30'
 repositories:
   dolynation-atl-back:
@@ -7,9 +7,9 @@ repositories:
     tag: v1.0.0
     commit: fe2b4110b55de906bf2da75e1eb8a898307fd11a
   dolynation-tonatiuh-front:
-    version: 1.6.0
-    tag: v1.6.0
-    commit: 57d8d784f88eb910766448028425d2c0cc6cee2a
+    version: 1.7.0
+    tag: v1.7.0
+    commit: 6fa151d9907defdb5ab08aa6205af62457bf01f2
   dolynation-tlalli-infra:
     version: 0.22.3
     tag: v0.22.3
