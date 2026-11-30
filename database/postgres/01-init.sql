@@ -41,6 +41,12 @@ CREATE TABLE users (
   mfa_enabled BOOLEAN NOT NULL DEFAULT FALSE,
   mfa_secret_encrypted TEXT,
   mfa_enabled_at TIMESTAMP,
+  -- Recuperación multi-canal de contraseña (pregunta secreta + teléfono verificado).
+  security_question VARCHAR(80),
+  security_answer_hash VARCHAR(255),
+  security_question_updated_at TIMESTAMP,
+  phone_e164 VARCHAR(20),
+  phone_verified_at TIMESTAMP,
   created_at TIMESTAMP NOT NULL,
   updated_at TIMESTAMP,
   deleted_at TIMESTAMP
@@ -50,6 +56,9 @@ CREATE INDEX idx_users_role_id ON users(role_id);
 CREATE UNIQUE INDEX uq_users_stripe_customer_id
   ON users(stripe_customer_id)
   WHERE stripe_customer_id IS NOT NULL;
+CREATE INDEX idx_users_phone_e164
+  ON users(phone_e164)
+  WHERE phone_e164 IS NOT NULL;
 
 -- Tabla: user_oauth_accounts
 -- Identidades externas OAuth 2.0 / OIDC vinculadas (Google, Microsoft, etc.).
@@ -169,6 +178,28 @@ CREATE TABLE auth_email_tokens (
 
 CREATE UNIQUE INDEX uq_auth_email_tokens_hash ON auth_email_tokens(token_hash);
 CREATE INDEX idx_auth_email_tokens_user_type ON auth_email_tokens(user_id, type);
+
+-- Tabla: auth_recovery_otps
+-- Códigos OTP de un solo uso para verificación de teléfono y recuperación de contraseña
+-- por SMS o llamada telefónica. Solo se almacena el hash SHA-256 del código.
+CREATE TABLE auth_recovery_otps (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  purpose VARCHAR(30) NOT NULL CHECK (purpose IN ('phone_verify', 'password_reset')),
+  channel VARCHAR(20) NOT NULL CHECK (channel IN ('sms', 'voice')),
+  target_phone_e164 VARCHAR(20) NOT NULL,
+  code_hash VARCHAR(64) NOT NULL,
+  provider VARCHAR(20) NOT NULL DEFAULT 'mock',
+  provider_ref VARCHAR(120),
+  attempts INTEGER NOT NULL DEFAULT 0,
+  max_attempts INTEGER NOT NULL DEFAULT 5,
+  expires_at TIMESTAMP NOT NULL,
+  consumed_at TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_auth_recovery_otps_user_purpose ON auth_recovery_otps(user_id, purpose, created_at DESC);
+CREATE INDEX idx_auth_recovery_otps_expires_at ON auth_recovery_otps(expires_at);
 
 -- Tabla: readings
 CREATE TABLE readings (

@@ -2,7 +2,7 @@
 
 Servicios dockerizados para DolyNation: PostgreSQL 15 en local/test/ambientes,
 despliegue por imagen inmutable (GHCR) de app y landing estática, scripts de
-smoke y respaldo, y el **schema SQL completo (23 tablas)** como fuente de
+smoke y respaldo, y el **schema SQL completo (24 tablas)** como fuente de
 verdad de la base de datos.
 
 > Este repositorio no contiene el código fuente del backend, frontend ni
@@ -37,9 +37,10 @@ verdad de la base de datos.
 ├── .env.example
 └── database/
     └── postgres/
-        ├── 01-init.sql                    # Schema completo (23 tablas activas)
+        ├── 01-init.sql                    # Schema completo (24 tablas activas)
         └── updates/
-            └── 01-mfa-and-sessions.sql    # Migración incremental idempotente (MFA + sesiones)
+            ├── 01-mfa-and-sessions.sql    # Migración incremental idempotente (MFA + sesiones)
+            └── 02-password-recovery.sql   # Migración incremental idempotente (recuperación multi-canal)
 ```
 
 ## Los ambientes
@@ -144,10 +145,10 @@ docker exec -it dolynglish_postgres psql -U postgres -d dolynglish_test -c "\dt"
 docker compose -f docker-compose.test.yml logs -f postgres
 ```
 
-## Schema SQL (`23 tablas`, `283 columnas`)
+## Schema SQL (`24 tablas`, `301 columnas`)
 
 La definición base completa vive en
-[`database/postgres/01-init.sql`](./database/postgres/01-init.sql) (23 tablas
+[`database/postgres/01-init.sql`](./database/postgres/01-init.sql) (24 tablas
 validadas automáticamente en `ci-infra.yml` junto a la paridad exacta con
 Drizzle ORM mediante `scripts/check-schema-parity.mjs`).
 
@@ -164,15 +165,16 @@ y lo compara con `schema_metadata`:
 | Situación | Qué hace `apply-schema.sh` |
 | --- | --- |
 | El schema no cambió | No toca la base (caso normal en cada deploy) |
-| El schema cambió y la base **no** tiene datos (`FORCE=1` en pruebas) | Recrea el contenedor/volumen y aplica `01-init.sql` completo (verificando las 23 tablas) |
+| El schema cambió y la base **no** tiene datos (`FORCE=1` en pruebas) | Recrea el contenedor/volumen y aplica `01-init.sql` completo (verificando las 24 tablas) |
 | El schema cambió y la base **sí** tiene datos (`users > 0`, `FORCE != 1`) | **Se detiene sin borrar datos** para aplicar una migración incremental |
 
 Para actualizar ambientes existentes con datos sin perder información ni recrear
 el volumen, existe la carpeta incremental:
 
 - [`database/postgres/updates/01-mfa-and-sessions.sql`](./database/postgres/updates/01-mfa-and-sessions.sql): migración incremental **idempotente** (`IF NOT EXISTS`) que añade `token_version` y campos MFA en `users`, metadatos de dispositivo en `auth_access_tokens` y la tabla `user_mfa_backup_codes`.
+- [`database/postgres/updates/02-password-recovery.sql`](./database/postgres/updates/02-password-recovery.sql): migración incremental **idempotente** (`IF NOT EXISTS`) que añade campos de pregunta secreta y teléfono verificado en `users` más la tabla `auth_recovery_otps`.
 
 Convenciones completas en
 [`conventions/database.md`](https://github.com/DolyLanguagesORG/dolynation-ehecatl-docs/blob/develop/conventions/database.md)
-y el diccionario de 23 tablas en
+y el diccionario de 24 tablas en
 [`diccionario-de-datos.md`](https://github.com/DolyLanguagesORG/dolynation-ehecatl-docs/blob/develop/diagrams/diccionario-de-datos.md).
