@@ -11,6 +11,18 @@ un PR de release contra `develop` que sube la versión y escribe esta sección; 
 mergearlo se crean el tag anotado y la GitHub Release. Ver
 [`conventions/versioning.md`](https://github.com/DolyLanguagesORG/dolynation-ehecatl-docs/blob/develop/conventions/versioning.md).
 
+## [0.23.0](https://github.com/DolyLanguagesORG/dolynation-tlalli-infra/compare/v0.22.3...v0.23.0) (2026-11-30)
+
+
+### Features
+
+* **db:** add MFA TOTP, backup codes, and session device metadata schema ([#353](https://github.com/DolyLanguagesORG/dolynation-tlalli-infra/issues/353)) ([1207566](https://github.com/DolyLanguagesORG/dolynation-tlalli-infra/commit/120756668e318eecddc9eaae5eb1b5c3d05e79d9))
+
+
+### Bug Fixes
+
+* **ci:** remove redundant workflow_run from smoke-test and align release target ([#352](https://github.com/DolyLanguagesORG/dolynation-tlalli-infra/issues/352)) ([05f25d6](https://github.com/DolyLanguagesORG/dolynation-tlalli-infra/commit/05f25d6f79cdb843e76f6f5c7b4d574e3971adc6))
+
 ## [0.22.3](https://github.com/DolyLanguagesORG/dolynation-tlalli-infra/compare/v0.22.2...v0.22.3) (2026-11-29)
 
 
