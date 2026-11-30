@@ -34,6 +34,13 @@ CREATE TABLE users (
   -- Locale de interfaz del usuario (`es` | `en`) para los correos transaccionales.
   -- No es el idioma de estudio (vive en `user_settings.selected_languages`).
   locale VARCHAR(10) NOT NULL DEFAULT 'es',
+  -- Versión de tokens del usuario: se incrementa en `logout-all` y reset de contraseña
+  -- para invalidar de inmediato incluso los access tokens cortos vigentes.
+  token_version INTEGER NOT NULL DEFAULT 1,
+  -- Autenticación multifactor (MFA / TOTP RFC 6238).
+  mfa_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  mfa_secret_encrypted TEXT,
+  mfa_enabled_at TIMESTAMP,
   created_at TIMESTAMP NOT NULL,
   updated_at TIMESTAMP,
   deleted_at TIMESTAMP
@@ -62,6 +69,21 @@ CREATE UNIQUE INDEX uq_user_oauth_accounts_user_provider
   ON user_oauth_accounts(user_id, provider);
 CREATE INDEX idx_user_oauth_accounts_user_id
   ON user_oauth_accounts(user_id);
+
+-- Tabla: user_mfa_backup_codes
+-- Códigos de respaldo de un solo uso para autenticación multifactor (MFA).
+-- Solo se almacena el hash SHA-256 del código normalizado, nunca el código en claro.
+CREATE TABLE user_mfa_backup_codes (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code_hash VARCHAR(64) NOT NULL,
+  used_at TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_user_mfa_backup_codes_user_id ON user_mfa_backup_codes(user_id);
+CREATE UNIQUE INDEX uq_user_mfa_backup_codes_user_hash
+  ON user_mfa_backup_codes(user_id, code_hash);
 
 -- Tabla: user_settings
 -- Preferencias de estudio por usuario (idiomas ordenados por prioridad,
@@ -118,12 +140,19 @@ CREATE TABLE auth_access_tokens (
   name VARCHAR(255),
   hash VARCHAR(255) NOT NULL,
   abilities TEXT NOT NULL,
+  ip_address VARCHAR(64),
+  user_agent VARCHAR(512),
+  device_label VARCHAR(120),
   created_at TIMESTAMP,
   updated_at TIMESTAMP,
   last_used_at TIMESTAMP,
   expires_at TIMESTAMP,
   deleted_at TIMESTAMP
 );
+
+CREATE INDEX idx_auth_access_tokens_tokenable_active
+  ON auth_access_tokens(tokenable_id)
+  WHERE deleted_at IS NULL;
 
 -- Tabla: auth_email_tokens
 -- Tokens de un solo uso para confirmar el correo de la cuenta y para restablecer
