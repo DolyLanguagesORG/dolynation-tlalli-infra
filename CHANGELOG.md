@@ -11,6 +11,13 @@ un PR de release contra `develop` que sube la versión y escribe esta sección; 
 mergearlo se crean el tag anotado y la GitHub Release. Ver
 [`conventions/versioning.md`](https://github.com/DolyLanguagesORG/dolynation-ehecatl-docs/blob/develop/conventions/versioning.md).
 
+## [0.24.0](https://github.com/DolyLanguagesORG/dolynation-tlalli-infra/compare/v0.23.0...v0.24.0) (2026-11-30)
+
+
+### Features
+
+* **db:** agregar recuperacion de contrasena y tabla auth_recovery_otps ([#363](https://github.com/DolyLanguagesORG/dolynation-tlalli-infra/issues/363)) ([f82228f](https://github.com/DolyLanguagesORG/dolynation-tlalli-infra/commit/f82228fa3b2d8e1cc29a89b1fb294edef62c6811))
+
 ## [0.23.0](https://github.com/DolyLanguagesORG/dolynation-tlalli-infra/compare/v0.22.3...v0.23.0) (2026-11-30)
 
 
