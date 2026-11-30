@@ -1,4 +1,4 @@
-# Infrastructure — `dolynation-tlalli-infra` (`v0.23.0`)
+# Infrastructure — `dolynation-tlalli-infra` (`v0.24.0`)
 
 Servicios dockerizados para DolyNation: PostgreSQL 15 en local/test/ambientes,
 despliegue por imagen inmutable (GHCR) de app y landing estática, scripts de
@@ -92,15 +92,15 @@ Ejemplo de formato de manifiesto (`versions.yml`):
 
 ```yaml
 project: dolynation
-app_version: 2.0.0
+app_version: 2.3.0
 repositories:
   dolynation-atl-back:
-    version: 1.0.0
-    tag: v1.0.0
+    version: 1.2.1
+    tag: v1.2.1
     commit: <sha-del-commit>
   dolynation-tonatiuh-front:
-    version: 2.0.0
-    tag: v2.0.0
+    version: 2.3.0
+    tag: v2.3.0
     commit: <sha-del-commit>
 ```
 
