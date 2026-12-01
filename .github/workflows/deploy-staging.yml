@@ -19,6 +19,11 @@ on:
         description: 'Tag a desplegar (vacio = el del manifiesto)'
         required: false
         type: string
+      reset_db:
+        description: 'Formatear la base de datos de staging desde cero (solo pruebas)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -351,6 +356,7 @@ jobs:
       - name: Desplegar
         env:
           TAG: ${{ inputs.tag }}
+          RESET_DB_INPUT: ${{ inputs.reset_db }}
         run: |
           set -euo pipefail
 
@@ -361,13 +367,18 @@ jobs:
             export DISPLAY=:0
           fi
 
+          RESET_DB_FLAG="0"
+          if [ "${RESET_DB_INPUT:-}" = "true" ]; then
+            RESET_DB_FLAG="1"
+          fi
+
           ssh -i ~/.ssh/deploy_key \
             -p "${{ secrets.DEPLOY_PORT }}" \
             -o StrictHostKeyChecking=accept-new -o BatchMode=yes \
             "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
             "ORG_DIR='${{ secrets.ORG_PATH }}' \
              COMPOSE_PROJECT_NAME=doly-staging \
-             SCHEMA_FORCE=1 \
+             SCHEMA_FORCE=1 RESET_DB='$RESET_DB_FLAG' \
              DB_HOST_PORT=57020 BACKEND_HOST_PORT=57021 FRONTEND_HOST_PORT=57022 \
              IMAGE_TAG='$TAG' \
              bash '${{ secrets.ORG_PATH }}/dolynation-tlalli-infra/scripts/deploy-env.sh'"

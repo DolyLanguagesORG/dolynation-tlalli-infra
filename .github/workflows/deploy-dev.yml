@@ -14,6 +14,12 @@ on:
       - '.env.dev.example'
       - '.github/workflows/deploy-dev.yml'
   workflow_dispatch:
+    inputs:
+      reset_db:
+        description: 'Formatear la base de datos de desarrollo desde cero (solo pruebas)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -144,6 +150,8 @@ jobs:
       # schema cambio la base se recrea sin preguntar. En staging y produccion
       # NO se usa: si la base tiene datos, el script se niega a borrarla.
       - name: Actualizar infra y levantar el stack
+        env:
+          RESET_DB_INPUT: ${{ inputs.reset_db }}
         run: |
           set -euo pipefail
           # El agente SSH se creo en el paso anterior, en otro shell: hay que
@@ -154,9 +162,13 @@ jobs:
             export SSH_ASKPASS_REQUIRE=force
             export DISPLAY=:0
           fi
+          RESET_DB_FLAG="0"
+          if [ "${RESET_DB_INPUT:-}" = "true" ]; then
+            RESET_DB_FLAG="1"
+          fi
           ssh -i ~/.ssh/deploy_key \
             -p "${{ secrets.DEPLOY_PORT }}" \
             -o StrictHostKeyChecking=accept-new -o BatchMode=yes \
             "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
-            "set -e; cd '${{ secrets.ORG_PATH }}/dolynation-tlalli-infra'; git fetch --prune origin; git reset --hard origin/develop; git clean -fdq; FORCE=1 bash scripts/apply-schema.sh; docker compose -f docker-compose.dev.yml up -d"
+            "set -e; cd '${{ secrets.ORG_PATH }}/dolynation-tlalli-infra'; git fetch --prune origin; git reset --hard origin/develop; git clean -fdq; FORCE=1 RESET_DB='$RESET_DB_FLAG' bash scripts/apply-schema.sh; docker compose -f docker-compose.dev.yml up -d"
 

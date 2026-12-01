@@ -33,6 +33,10 @@ MANIFEST="$REPO/versions.yml"
 REGISTRY="ghcr.io/dolylanguagesorg"
 # 0 = nunca recrear una base con datos (produccion). 1 = recrearla (pruebas).
 SCHEMA_FORCE="${SCHEMA_FORCE:-0}"
+RESET_DB="${RESET_DB:-0}"
+if [ "$SCHEMA_FORCE" != "1" ]; then
+  RESET_DB=0
+fi
 
 log() { echo "[deploy-env] $*"; }
 
@@ -122,8 +126,8 @@ export FRONTEND_TAG
 # cabecera `X-App-Version`.
 export APP_VERSION
 
-log "Aplicando el schema (SCHEMA_FORCE=$SCHEMA_FORCE)"
-FORCE="$SCHEMA_FORCE" COMPOSE_FILE="$COMPOSE_FILE" bash "$REPO/scripts/apply-schema.sh"
+log "Aplicando el schema (SCHEMA_FORCE=$SCHEMA_FORCE, RESET_DB=$RESET_DB)"
+FORCE="$SCHEMA_FORCE" RESET_DB="$RESET_DB" COMPOSE_FILE="$COMPOSE_FILE" bash "$REPO/scripts/apply-schema.sh"
 
 # --- 6. Levantar el stack -------------------------------------------------
 log "Levantando el stack ($PROJECT)"
