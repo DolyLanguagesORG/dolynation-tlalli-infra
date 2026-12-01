@@ -1,0 +1,23 @@
+project: dolynation
+app_version: 2.3.1
+updated: '2026-12-01'
+repositories:
+  dolynation-atl-back:
+    version: 1.2.2
+    tag: v1.2.2
+    commit: b2de39fcc4cac00d3ede8d5108ece47eccb58ad7
+  dolynation-tonatiuh-front:
+    version: 2.3.1
+    tag: v2.3.1
+    commit: 810bb3d5f0fdc4a2bff96a1daad9f9737781cd32
+  dolynation-tlalli-infra:
+    version: 0.24.0
+    tag: v0.24.0
+    commit: 7e305f15f74f0c8b961b06b80d774073be70e182
+  dolynation-ehecatl-docs:
+    version: 0.2.3
+    tag: v0.2.3
+    commit: 4df9552bdfc9be2aa770c5f9d9ec2422abc210ee
+release:
+  target: 2.3.1
+  deadline: '2026-12-10'
