@@ -1,11 +1,11 @@
 project: dolynation
 app_version: 2.3.0
-updated: '2026-11-30'
+updated: '2026-12-01'
 repositories:
   dolynation-atl-back:
-    version: 1.2.1
-    tag: v1.2.1
-    commit: f05a3add7c40dfbf62fce360d5d17822128f36a7
+    version: 1.2.2
+    tag: v1.2.2
+    commit: b2de39fcc4cac00d3ede8d5108ece47eccb58ad7
   dolynation-tonatiuh-front:
     version: 2.3.0
     tag: v2.3.0
