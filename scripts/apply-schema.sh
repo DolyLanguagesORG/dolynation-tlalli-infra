@@ -50,6 +50,7 @@ COMPOSE_FILE="${COMPOSE_FILE:-$INFRA_DIR/docker-compose.dev.yml}"
 DB_SERVICE="${DB_SERVICE:-}"
 DB_CONTAINER="${DB_CONTAINER:-}"
 FORCE="${FORCE:-0}"
+RESET_DB="${RESET_DB:-0}"
 CHECK_ONLY="${CHECK_ONLY:-0}"
 
 # Las 24 tablas que el backend mapea con Drizzle. Si falta alguna, el schema
@@ -153,12 +154,14 @@ ensure_metadata_table
 
 OLD_HASH="$(psql_q "SELECT schema_hash FROM schema_metadata WHERE id = 1;" 2>/dev/null | tr -d '[:space:]' || true)"
 
-if [ "$NEW_HASH" = "$OLD_HASH" ]; then
+if [ "$RESET_DB" = "1" ] && [ "$FORCE" = "1" ]; then
+  log "RESET_DB=1 y FORCE=1: se formatea la base para comenzar limpia con $(basename "$SCHEMA_FILE")."
+elif [ "$NEW_HASH" = "$OLD_HASH" ]; then
   log "El schema ya esta aplicado (hash ${NEW_HASH:0:12}): no se toca la base."
   exit 0
+else
+  log "El schema cambio (${OLD_HASH:0:12} -> ${NEW_HASH:0:12})."
 fi
-
-log "El schema cambio (${OLD_HASH:0:12} -> ${NEW_HASH:0:12})."
 
 # --- 5. Cuantos datos hay --------------------------------------------------
 USERS="$(psql_q "SELECT count(*) FROM users;" 2>/dev/null | tr -d '[:space:]' || echo "")"
